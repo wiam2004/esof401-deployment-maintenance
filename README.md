@@ -1,0 +1,92 @@
+# University Assignment Tracker
+
+A small REST API that helps university students manage their academic assignments.
+
+Course: ESOF401 – Software Deployment and Maintenance
+Student: Wiam Ben Abdelkrim Filali (20232022111)
+
+## Features
+
+- Create, list, update and delete assignments
+- Assignment status: `pending`, `in_progress`, `completed`
+- SQLite persistence
+- Health check endpoint
+
+## Tech Stack
+
+- Python 3.13
+- FastAPI
+- SQLite
+
+## API Endpoints
+
+| Method | Endpoint | Description | Success |
+|--------|----------|-------------|---------|
+| GET | `/assignments` | List all assignments | 200 |
+| POST | `/assignments` | Create an assignment | 201 |
+| PATCH | `/assignments/{id}` | Update an assignment | 200 |
+| DELETE | `/assignments/{id}` | Delete an assignment | 204 |
+| GET | `/health` | Application health | 200 |
+
+Error responses: `400` empty update, `404` assignment not found, `422` invalid input, `503` database unavailable.
+
+### Assignment fields
+
+| Field | Type | Notes |
+|-------|------|-------|
+| id | integer | Generated |
+| title | string | Required, 1–200 characters |
+| course | string | Required, 1–100 characters |
+| description | string | Optional, up to 2000 characters |
+| due_date | date | Required, `YYYY-MM-DD` |
+| status | string | `pending` (default), `in_progress`, `completed` |
+| created_at | datetime | Generated, UTC |
+
+## Run Locally
+
+Requires Python 3.13.
+
+```bash
+python -m venv .venv
+```
+
+Activate the virtual environment:
+
+```bash
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+
+# macOS / Linux
+source .venv/bin/activate
+```
+
+Install dependencies and start the server:
+
+```bash
+pip install -r requirements.txt
+uvicorn app.main:app --reload
+```
+
+Open the interactive API documentation at http://localhost:8000/docs.
+
+## Configuration
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABASE_PATH` | `data/assignments.db` | Location of the SQLite database file |
+
+## Example Requests
+
+```bash
+curl -X POST http://localhost:8000/assignments \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Lab Report 3", "course": "ESOF401", "description": "Docker lab", "due_date": "2026-12-20"}'
+
+curl http://localhost:8000/assignments
+
+curl -X PATCH http://localhost:8000/assignments/1 \
+  -H "Content-Type: application/json" \
+  -d '{"status": "completed"}'
+
+curl -X DELETE http://localhost:8000/assignments/1
+```
