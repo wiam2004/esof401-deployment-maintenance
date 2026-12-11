@@ -1,17 +1,27 @@
+import logging
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Response, status
+from fastapi import FastAPI, HTTPException, Request, Response, status
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app import models
 from app.database import check_database, init_db
+from app.logging_config import setup_logging
 from app.schemas import Assignment, AssignmentCreate, AssignmentUpdate
+
+setup_logging()
+logger = logging.getLogger("assignment_tracker")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    logger.info("Application started", extra={"event": "startup"})
     yield
+    logger.info("Application stopped", extra={"event": "shutdown"})
 
 
 app = FastAPI(
@@ -22,7 +32,61 @@ app = FastAPI(
 )
 
 
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    start_time = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+    logger.info(
+        "Request completed",
+        extra={
+            "event": "request_completed",
+            "method": request.method,
+            "path": request.url.path,
+            "status_code": response.status_code,
+            "duration_ms": duration_ms,
+        },
+    )
+    return response
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_validation_error(request: Request, exc: RequestValidationError):
+    invalid_fields = [".".join(str(part) for part in error["loc"]) for error in exc.errors()]
+    logger.warning(
+        "Invalid request data",
+        extra={
+            "event": "validation_failed",
+            "method": request.method,
+            "path": request.url.path,
+            "invalid_fields": invalid_fields,
+        },
+    )
+    return await request_validation_exception_handler(request, exc)
+
+
+@app.exception_handler(Exception)
+async def handle_unexpected_error(request: Request, exc: Exception):
+    logger.error(
+        "Unexpected server error",
+        exc_info=exc,
+        extra={
+            "event": "unhandled_exception",
+            "method": request.method,
+            "path": request.url.path,
+        },
+    )
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Internal server error"},
+    )
+
+
 def assignment_not_found(assignment_id: int) -> HTTPException:
+    logger.warning(
+        "Assignment not found",
+        extra={"event": "assignment_not_found", "assignment_id": assignment_id},
+    )
     return HTTPException(
         status_code=status.HTTP_404_NOT_FOUND,
         detail=f"Assignment {assignment_id} not found",
@@ -32,6 +96,7 @@ def assignment_not_found(assignment_id: int) -> HTTPException:
 @app.get("/health")
 def health():
     if not check_database():
+        logger.error("Health check failed", extra={"event": "health_check_failed"})
         return JSONResponse(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content={"status": "unavailable", "database": "unreachable"},
@@ -41,7 +106,12 @@ def health():
 
 @app.get("/assignments", response_model=list[Assignment])
 def list_assignments():
-    return models.list_assignments()
+    assignments = models.list_assignments()
+    logger.info(
+        "Assignments listed",
+        extra={"event": "assignments_listed", "count": len(assignments)},
+    )
+    return assignments
 
 
 @app.post(
@@ -50,13 +120,22 @@ def list_assignments():
     status_code=status.HTTP_201_CREATED,
 )
 def create_assignment(payload: AssignmentCreate):
-    return models.create_assignment(payload.model_dump())
+    assignment = models.create_assignment(payload.model_dump())
+    logger.info(
+        "Assignment created",
+        extra={"event": "assignment_created", "assignment_id": assignment["id"]},
+    )
+    return assignment
 
 
 @app.patch("/assignments/{assignment_id}", response_model=Assignment)
 def update_assignment(assignment_id: int, payload: AssignmentUpdate):
     changes = payload.model_dump(exclude_unset=True, exclude_none=True)
     if not changes:
+        logger.warning(
+            "Update request without fields",
+            extra={"event": "empty_update", "assignment_id": assignment_id},
+        )
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="No fields provided to update",
@@ -64,6 +143,14 @@ def update_assignment(assignment_id: int, payload: AssignmentUpdate):
     updated = models.update_assignment(assignment_id, changes)
     if updated is None:
         raise assignment_not_found(assignment_id)
+    logger.info(
+        "Assignment updated",
+        extra={
+            "event": "assignment_updated",
+            "assignment_id": assignment_id,
+            "updated_fields": sorted(changes),
+        },
+    )
     return updated
 
 
@@ -74,4 +161,8 @@ def update_assignment(assignment_id: int, payload: AssignmentUpdate):
 def delete_assignment(assignment_id: int):
     if not models.delete_assignment(assignment_id):
         raise assignment_not_found(assignment_id)
+    logger.info(
+        "Assignment deleted",
+        extra={"event": "assignment_deleted", "assignment_id": assignment_id},
+    )
     return Response(status_code=status.HTTP_204_NO_CONTENT)

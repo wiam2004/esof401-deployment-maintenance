@@ -11,12 +11,15 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Assignment status: `pending`, `in_progress`, `completed`
 - SQLite persistence
 - Health check endpoint
+- Structured JSON logging
+- Automated tests with Pytest
 
 ## Tech Stack
 
 - Python 3.13
 - FastAPI
 - SQLite
+- Pytest
 
 ## API Endpoints
 
@@ -74,6 +77,32 @@ Open the interactive API documentation at http://localhost:8000/docs.
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `DATABASE_PATH` | `data/assignments.db` | Location of the SQLite database file |
+| `LOG_LEVEL` | `INFO` | Minimum log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+
+## Running Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest -v
+```
+
+Each test runs against its own temporary SQLite database, so local data is never modified.
+
+## Logging
+
+The application writes one JSON object per line to standard output.
+
+```json
+{"timestamp": "2026-12-11T13:38:12.792+00:00", "level": "WARNING", "logger": "assignment_tracker", "message": "Assignment not found", "event": "assignment_not_found", "assignment_id": 999}
+```
+
+| Level | Events |
+|-------|--------|
+| INFO | Startup and shutdown, assignment created, updated, deleted and listed, every completed request with method, path, status code and duration |
+| WARNING | Assignment not found, invalid request data, update without fields |
+| ERROR | Unexpected server errors, failed health check |
+
+Logs contain identifiers and field names only. Assignment titles and descriptions are never logged.
 
 ## Example Requests
 
