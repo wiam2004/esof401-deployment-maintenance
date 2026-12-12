@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    image: assignment-tracker:latest
+    container_name: assignment-tracker
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_PATH: /app/data/assignments.db
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - assignment-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  assignment-data:

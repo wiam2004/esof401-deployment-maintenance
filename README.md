@@ -13,6 +13,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Health check endpoint
 - Structured JSON logging
 - Automated tests with Pytest
+- Docker image and Docker Compose setup with persistent storage
 
 ## Tech Stack
 
@@ -20,6 +21,35 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - FastAPI
 - SQLite
 - Pytest
+- Docker and Docker Compose
+
+## Run with Docker
+
+Requires Docker Desktop (or Docker Engine) with Docker Compose.
+
+```bash
+docker compose up --build
+```
+
+The API is available at http://localhost:8000 and the documentation at http://localhost:8000/docs.
+
+Run in the background and check the container status:
+
+```bash
+docker compose up --build -d
+docker compose ps
+docker compose logs -f app
+```
+
+Stop the application:
+
+```bash
+docker compose down
+```
+
+The SQLite database is stored in the named volume `assignment-data`, mounted at `/app/data`, so data is kept when containers are stopped, removed or rebuilt. To delete the data as well, run `docker compose down -v`.
+
+The image runs as a non-root user and defines a health check that calls `/health` every 30 seconds.
 
 ## API Endpoints
 
@@ -45,7 +75,7 @@ Error responses: `400` empty update, `404` assignment not found, `422` invalid i
 | status | string | `pending` (default), `in_progress`, `completed` |
 | created_at | datetime | Generated, UTC |
 
-## Run Locally
+## Run Locally without Docker
 
 Requires Python 3.13.
 
