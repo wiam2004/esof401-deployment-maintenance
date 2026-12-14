@@ -1,5 +1,7 @@
 # University Assignment Tracker
 
+[![CI](https://github.com/wiam2004/esof401-deployment-maintenance/actions/workflows/ci.yml/badge.svg)](https://github.com/wiam2004/esof401-deployment-maintenance/actions/workflows/ci.yml)
+
 A small REST API that helps university students manage their academic assignments.
 
 Course: ESOF401 – Software Deployment and Maintenance
@@ -14,6 +16,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Structured JSON logging
 - Automated tests with Pytest
 - Docker image and Docker Compose setup with persistent storage
+- GitHub Actions pipeline that builds, tests and packages every change
 
 ## Tech Stack
 
@@ -22,6 +25,19 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - SQLite
 - Pytest
 - Docker and Docker Compose
+- GitHub Actions
+
+## Continuous Integration
+
+The workflow in `.github/workflows/ci.yml` runs on every push to `main` and on every pull request targeting `main`. It has three jobs that run in order; a failure stops the jobs after it.
+
+| Job | Steps |
+|-----|-------|
+| Build | Set up Python 3.13, install `requirements.txt`, compile the sources and import the application |
+| Test | Install `requirements-dev.txt` and run `pytest -v` |
+| Package | Build the Docker image, start a container, wait until its health check reports `healthy`, call `/health`, then remove the container |
+
+Run history: https://github.com/wiam2004/esof401-deployment-maintenance/actions
 
 ## Run with Docker
 
