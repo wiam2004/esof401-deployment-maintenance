@@ -17,6 +17,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Automated tests with Pytest
 - Docker image and Docker Compose setup with persistent storage
 - GitHub Actions pipeline that builds, tests and packages every change
+- Prometheus metrics for request count, request duration and HTTP errors
 
 ## Tech Stack
 
@@ -26,6 +27,35 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Pytest
 - Docker and Docker Compose
 - GitHub Actions
+- Prometheus
+
+## Monitoring
+
+The application exposes metrics in Prometheus format at `GET /metrics`.
+
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `http_requests_total` | Counter | `method`, `path`, `status_code` | Number of handled HTTP requests |
+| `http_request_duration_seconds` | Histogram | `method`, `path` | Request processing time |
+| `http_request_errors_total` | Counter | `method`, `path`, `status_code` | Responses with a 4xx or 5xx status code |
+
+The `path` label uses the route template, for example `/assignments/{assignment_id}`, to keep the number of time series small. Requests to `/metrics` are not counted.
+
+`docker compose up --build` also starts Prometheus, configured in `monitoring/prometheus/prometheus.yml` to scrape `app:8000/metrics` every 15 seconds.
+
+| Service | URL |
+|---------|-----|
+| Prometheus | http://localhost:9090 |
+| Scrape targets | http://localhost:9090/targets |
+
+Example queries:
+
+```promql
+sum by (method, path, status_code) (http_requests_total)
+sum(rate(http_requests_total[5m]))
+histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+sum by (status_code) (http_request_errors_total)
+```
 
 ## Continuous Integration
 
@@ -76,6 +106,7 @@ The image runs as a non-root user and defines a health check that calls `/health
 | PATCH | `/assignments/{id}` | Update an assignment | 200 |
 | DELETE | `/assignments/{id}` | Delete an assignment | 204 |
 | GET | `/health` | Application health | 200 |
+| GET | `/metrics` | Prometheus metrics | 200 |
 
 Error responses: `400` empty update, `404` assignment not found, `422` invalid input, `503` database unavailable.
 

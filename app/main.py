@@ -6,10 +6,13 @@ from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from starlette.routing import Match
 
 from app import models
 from app.database import check_database, init_db
 from app.logging_config import setup_logging
+from app.metrics import record_request
 from app.schemas import Assignment, AssignmentCreate, AssignmentUpdate
 
 setup_logging()
@@ -32,22 +35,47 @@ app = FastAPI(
 )
 
 
+def get_route_path(request: Request) -> str:
+    partial_match = None
+    for route in request.app.router.routes:
+        match, _ = route.matches(request.scope)
+        if match == Match.FULL:
+            return route.path
+        if match == Match.PARTIAL and partial_match is None:
+            partial_match = route.path
+    return partial_match or "unmatched"
+
+
 @app.middleware("http")
-async def log_requests(request: Request, call_next):
+async def observe_requests(request: Request, call_next):
+    route_path = get_route_path(request)
+    if route_path == "/metrics":
+        return await call_next(request)
+
     start_time = time.perf_counter()
-    response = await call_next(request)
-    duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
-    logger.info(
-        "Request completed",
-        extra={
-            "event": "request_completed",
-            "method": request.method,
-            "path": request.url.path,
-            "status_code": response.status_code,
-            "duration_ms": duration_ms,
-        },
-    )
-    return response
+    status_code = status.HTTP_500_INTERNAL_SERVER_ERROR
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        duration_seconds = time.perf_counter() - start_time
+        record_request(request.method, route_path, status_code, duration_seconds)
+        logger.info(
+            "Request completed",
+            extra={
+                "event": "request_completed",
+                "method": request.method,
+                "path": request.url.path,
+                "status_code": status_code,
+                "duration_ms": round(duration_seconds * 1000, 2),
+            },
+        )
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics():
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
 
 
 @app.exception_handler(RequestValidationError)
