@@ -18,6 +18,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Docker image and Docker Compose setup with persistent storage
 - GitHub Actions pipeline that builds, tests and packages every change
 - Prometheus metrics for request count, request duration and HTTP errors
+- Grafana dashboard provisioned automatically from the repository
 
 ## Tech Stack
 
@@ -28,6 +29,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Docker and Docker Compose
 - GitHub Actions
 - Prometheus
+- Grafana
 
 ## Monitoring
 
@@ -45,6 +47,7 @@ The `path` label uses the route template, for example `/assignments/{assignment_
 
 | Service | URL |
 |---------|-----|
+| Grafana dashboard | http://localhost:3000 |
 | Prometheus | http://localhost:9090 |
 | Scrape targets | http://localhost:9090/targets |
 
@@ -56,6 +59,24 @@ sum(rate(http_requests_total[5m]))
 histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
 sum by (status_code) (http_request_errors_total)
 ```
+
+### Grafana Dashboard
+
+Grafana creates its Prometheus data source and the **University Assignment Tracker** dashboard at startup from the files in `monitoring/grafana`. No manual setup is needed, and the dashboard can be viewed without logging in. Port 3000 is only reachable from the local machine.
+
+| Panel | Shows |
+|-------|-------|
+| Application Status | Whether Prometheus can reach the application |
+| Total HTTP Requests | All requests handled since the application started |
+| Average Response Duration | Mean processing time since the application started |
+| Total HTTP Errors | All 4xx and 5xx responses since the application started |
+| HTTP Request Count by Endpoint | Request count over time per method and path |
+| HTTP Response Duration | Average and 95th percentile over time |
+| HTTP Errors by Status Code | Error count over time per status code |
+
+Counters are kept in memory, so they restart from zero when the application container restarts. Prometheus keeps the history for 7 days.
+
+The panels need traffic to show data. Send a few requests from http://localhost:8000/docs and wait about 15 seconds.
 
 ## Continuous Integration
 
