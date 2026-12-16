@@ -31,74 +31,31 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Prometheus
 - Grafana
 
-## Monitoring
+## Architecture
 
-The application exposes metrics in Prometheus format at `GET /metrics`.
+![System architecture](docs/architecture.png)
 
-| Metric | Type | Labels | Description |
-|--------|------|--------|-------------|
-| `http_requests_total` | Counter | `method`, `path`, `status_code` | Number of handled HTTP requests |
-| `http_request_duration_seconds` | Histogram | `method`, `path` | Request processing time |
-| `http_request_errors_total` | Counter | `method`, `path`, `status_code` | Responses with a 4xx or 5xx status code |
+![Grafana dashboard](docs/screenshots/08-grafana-dashboard.png)
 
-The `path` label uses the route template, for example `/assignments/{assignment_id}`, to keep the number of time series small. Requests to `/metrics` are not counted.
-
-`docker compose up --build` also starts Prometheus, configured in `monitoring/prometheus/prometheus.yml` to scrape `app:8000/metrics` every 15 seconds.
-
-| Service | URL |
-|---------|-----|
-| Grafana dashboard | http://localhost:3000 |
-| Prometheus | http://localhost:9090 |
-| Scrape targets | http://localhost:9090/targets |
-
-Example queries:
-
-```promql
-sum by (method, path, status_code) (http_requests_total)
-sum(rate(http_requests_total[5m]))
-histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
-sum by (status_code) (http_request_errors_total)
-```
-
-### Grafana Dashboard
-
-Grafana creates its Prometheus data source and the **University Assignment Tracker** dashboard at startup from the files in `monitoring/grafana`. No manual setup is needed, and the dashboard can be viewed without logging in. Port 3000 is only reachable from the local machine.
-
-| Panel | Shows |
-|-------|-------|
-| Application Status | Whether Prometheus can reach the application |
-| Total HTTP Requests | All requests handled since the application started |
-| Average Response Duration | Mean processing time since the application started |
-| Total HTTP Errors | All 4xx and 5xx responses since the application started |
-| HTTP Request Count by Endpoint | Request count over time per method and path |
-| HTTP Response Duration | Average and 95th percentile over time |
-| HTTP Errors by Status Code | Error count over time per status code |
-
-Counters are kept in memory, so they restart from zero when the application container restarts. Prometheus keeps the history for 7 days.
-
-The panels need traffic to show data. Send a few requests from http://localhost:8000/docs and wait about 15 seconds.
-
-## Continuous Integration
-
-The workflow in `.github/workflows/ci.yml` runs on every push to `main` and on every pull request targeting `main`. It has three jobs that run in order; a failure stops the jobs after it.
-
-| Job | Steps |
-|-----|-------|
-| Build | Set up Python 3.13, install `requirements.txt`, compile the sources and import the application |
-| Test | Install `requirements-dev.txt` and run `pytest -v` |
-| Package | Build the Docker image, start a container, wait until its health check reports `healthy`, call `/health`, then remove the container |
-
-Run history: https://github.com/wiam2004/esof401-deployment-maintenance/actions
+More screenshots are in `docs/screenshots`. The full project report is `Wiam_Ben_Abdelkrim_Filali_20232022111_ESOF401_Final.docx`.
 
 ## Run with Docker
 
 Requires Docker Desktop (or Docker Engine) with Docker Compose.
 
 ```bash
+git clone https://github.com/wiam2004/esof401-deployment-maintenance.git
+cd esof401-deployment-maintenance
 docker compose up --build
 ```
 
-The API is available at http://localhost:8000 and the documentation at http://localhost:8000/docs.
+| Service | URL |
+|---------|-----|
+| API documentation | http://localhost:8000/docs |
+| Grafana dashboard | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+
+Ports 8000, 9090 and 3000 must be free.
 
 Run in the background and check the container status:
 
@@ -142,6 +99,22 @@ Error responses: `400` empty update, `404` assignment not found, `422` invalid i
 | due_date | date | Required, `YYYY-MM-DD` |
 | status | string | `pending` (default), `in_progress`, `completed` |
 | created_at | datetime | Generated, UTC |
+
+## Example Requests
+
+```bash
+curl -X POST http://localhost:8000/assignments \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Lab Report 3", "course": "ESOF401", "description": "Docker lab", "due_date": "2026-12-20"}'
+
+curl http://localhost:8000/assignments
+
+curl -X PATCH http://localhost:8000/assignments/1 \
+  -H "Content-Type: application/json" \
+  -d '{"status": "completed"}'
+
+curl -X DELETE http://localhost:8000/assignments/1
+```
 
 ## Run Locally without Docker
 
@@ -202,18 +175,61 @@ The application writes one JSON object per line to standard output.
 
 Logs contain identifiers and field names only. Assignment titles and descriptions are never logged.
 
-## Example Requests
+## Monitoring
 
-```bash
-curl -X POST http://localhost:8000/assignments \
-  -H "Content-Type: application/json" \
-  -d '{"title": "Lab Report 3", "course": "ESOF401", "description": "Docker lab", "due_date": "2026-12-20"}'
+The application exposes metrics in Prometheus format at `GET /metrics`.
 
-curl http://localhost:8000/assignments
+| Metric | Type | Labels | Description |
+|--------|------|--------|-------------|
+| `http_requests_total` | Counter | `method`, `path`, `status_code` | Number of handled HTTP requests |
+| `http_request_duration_seconds` | Histogram | `method`, `path` | Request processing time |
+| `http_request_errors_total` | Counter | `method`, `path`, `status_code` | Responses with a 4xx or 5xx status code |
 
-curl -X PATCH http://localhost:8000/assignments/1 \
-  -H "Content-Type: application/json" \
-  -d '{"status": "completed"}'
+The `path` label uses the route template, for example `/assignments/{assignment_id}`, to keep the number of time series small. Requests to `/metrics` are not counted.
 
-curl -X DELETE http://localhost:8000/assignments/1
+`docker compose up --build` also starts Prometheus, configured in `monitoring/prometheus/prometheus.yml` to scrape `app:8000/metrics` every 15 seconds.
+
+| Service | URL |
+|---------|-----|
+| Grafana dashboard | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
+| Scrape targets | http://localhost:9090/targets |
+
+Example queries:
+
+```promql
+sum by (method, path, status_code) (http_requests_total)
+sum(rate(http_requests_total[5m]))
+histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m])))
+sum by (status_code) (http_request_errors_total)
 ```
+
+### Grafana Dashboard
+
+Grafana creates its Prometheus data source and the **University Assignment Tracker** dashboard at startup from the files in `monitoring/grafana`. No manual setup is needed, and the dashboard can be viewed without logging in. Port 3000 is only reachable from the local machine.
+
+| Panel | Shows |
+|-------|-------|
+| Application Status | Whether Prometheus can reach the application |
+| Total HTTP Requests | All requests handled since the application started |
+| Average Response Duration | Mean processing time since the application started |
+| Total HTTP Errors | All 4xx and 5xx responses since the application started |
+| HTTP Request Count by Endpoint | Request count over time per method and path |
+| HTTP Response Duration | Average and 95th percentile over time |
+| HTTP Errors by Status Code | Error count over time per status code |
+
+Counters are kept in memory, so they restart from zero when the application container restarts. Prometheus keeps the history for 7 days.
+
+The panels need traffic to show data. Send a few requests from http://localhost:8000/docs and wait about 15 seconds.
+
+## Continuous Integration
+
+The workflow in `.github/workflows/ci.yml` runs on every push to `main` and on every pull request targeting `main`. It has three jobs that run in order; a failure stops the jobs after it.
+
+| Job | Steps |
+|-----|-------|
+| Build | Set up Python 3.13, install `requirements.txt`, compile the sources and import the application |
+| Test | Install `requirements-dev.txt` and run `pytest -v` |
+| Package | Build the Docker image, start a container, wait until its health check reports `healthy`, call `/health`, then remove the container |
+
+Run history: https://github.com/wiam2004/esof401-deployment-maintenance/actions
