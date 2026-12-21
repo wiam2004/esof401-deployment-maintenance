@@ -18,7 +18,8 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Docker image and Docker Compose setup with persistent storage
 - GitHub Actions pipeline that builds, tests and packages every change
 - Prometheus metrics for request count, request duration and HTTP errors
-- Grafana dashboard provisioned automatically from the repository
+- Grafana dashboards provisioned automatically from the repository
+- Searchable logs in Grafana Loki, with a filter by log level
 
 ## Tech Stack
 
@@ -30,6 +31,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - GitHub Actions
 - Prometheus
 - Grafana
+- Grafana Loki and Grafana Alloy
 
 ## Architecture
 
@@ -53,6 +55,7 @@ docker compose up --build
 |---------|-----|
 | API documentation | http://localhost:8000/docs |
 | Grafana dashboard | http://localhost:3000 |
+| Application logs | http://localhost:3000/d/application-logs |
 | Prometheus | http://localhost:9090 |
 
 Ports 8000, 9090 and 3000 must be free.
@@ -175,6 +178,30 @@ The application writes one JSON object per line to standard output.
 
 Logs contain identifiers and field names only. Assignment titles and descriptions are never logged.
 
+### Log Collection with Loki
+
+`docker compose up --build` also starts Loki, which stores the logs, and Alloy, which reads them from Docker and sends them to Loki.
+
+| File | Purpose |
+|------|---------|
+| `logging/loki/loki.yml` | Log storage and 7-day retention |
+| `logging/alloy/config.alloy` | Reads containers labelled `esof401.logs=true` and turns `level` into a Loki label |
+| `monitoring/grafana/dashboards/application-logs.json` | Dashboard with a level filter and a search box |
+
+Open http://localhost:3000/d/application-logs, choose a **Log level** and type a **Search text**, for example `not found`.
+
+![Log search in Loki](docs/screenshots/10-loki-error-filter.png)
+
+Example queries:
+
+```logql
+{job="assignment-tracker", level="WARNING"}
+{job="assignment-tracker"} |= "Assignment not found"
+sum by (level) (count_over_time({job="assignment-tracker"}[5m]))
+```
+
+Alloy needs read access to the Docker socket to find the application container. Loki is only reachable inside the Compose network.
+
 ## Monitoring
 
 The application exposes metrics in Prometheus format at `GET /metrics`.
@@ -206,7 +233,7 @@ sum by (status_code) (http_request_errors_total)
 
 ### Grafana Dashboard
 
-Grafana creates its Prometheus data source and the **University Assignment Tracker** dashboard at startup from the files in `monitoring/grafana`. No manual setup is needed, and the dashboard can be viewed without logging in. Port 3000 is only reachable from the local machine.
+Grafana creates its data sources and the **University Assignment Tracker** and **Application Logs** dashboards at startup from the files in `monitoring/grafana`. No manual setup is needed, and the dashboards can be viewed without logging in. Port 3000 is only reachable from the local machine.
 
 | Panel | Shows |
 |-------|-------|
