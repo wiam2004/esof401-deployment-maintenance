@@ -1,11 +1,13 @@
 import logging
 import time
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.routing import Match
 
@@ -17,6 +19,8 @@ from app.schemas import Assignment, AssignmentCreate, AssignmentUpdate
 
 setup_logging()
 logger = logging.getLogger("assignment_tracker")
+
+STATIC_DIR = Path(__file__).parent / "static"
 
 
 @asynccontextmanager
@@ -33,6 +37,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 
 def get_route_path(request: Request) -> str:
@@ -71,6 +76,11 @@ async def observe_requests(request: Request, call_next):
                 "duration_ms": round(duration_seconds * 1000, 2),
             },
         )
+
+
+@app.get("/", include_in_schema=False)
+def web_page():
+    return FileResponse(STATIC_DIR / "index.html")
 
 
 @app.get("/metrics", include_in_schema=False)

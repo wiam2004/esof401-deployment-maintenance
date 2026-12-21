@@ -2,13 +2,14 @@
 
 [![CI](https://github.com/wiam2004/esof401-deployment-maintenance/actions/workflows/ci.yml/badge.svg)](https://github.com/wiam2004/esof401-deployment-maintenance/actions/workflows/ci.yml)
 
-A small REST API that helps university students manage their academic assignments.
+A small web application and REST API that helps university students manage their academic assignments.
 
 Course: ESOF401 – Software Deployment and Maintenance
 Student: Wiam Ben Abdelkrim Filali (20232022111)
 
 ## Features
 
+- Web page with a two-week calendar, search and filters
 - Create, list, update and delete assignments
 - Assignment status: `pending`, `in_progress`, `completed`
 - SQLite persistence
@@ -25,6 +26,7 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 
 - Python 3.13
 - FastAPI
+- HTML, CSS and JavaScript
 - SQLite
 - Pytest
 - Docker and Docker Compose
@@ -32,6 +34,12 @@ Student: Wiam Ben Abdelkrim Filali (20232022111)
 - Prometheus
 - Grafana
 - Grafana Loki and Grafana Alloy
+
+## Web Page
+
+![Web page with sample assignments](docs/screenshots/11-web-page.png)
+
+The page is served by the application at http://localhost:8000. Its files are in `app/static`, and it uses the same API endpoints listed below. Status colours: yellow is in progress, green is completed and pink is late.
 
 ## Architecture
 
@@ -53,6 +61,7 @@ docker compose up --build
 
 | Service | URL |
 |---------|-----|
+| Web page | http://localhost:8000 |
 | API documentation | http://localhost:8000/docs |
 | Grafana dashboard | http://localhost:3000 |
 | Application logs | http://localhost:3000/d/application-logs |
@@ -82,6 +91,7 @@ The image runs as a non-root user and defines a health check that calls `/health
 
 | Method | Endpoint | Description | Success |
 |--------|----------|-------------|---------|
+| GET | `/` | Web page | 200 |
 | GET | `/assignments` | List all assignments | 200 |
 | POST | `/assignments` | Create an assignment | 201 |
 | PATCH | `/assignments/{id}` | Update an assignment | 200 |
@@ -144,7 +154,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-Open the interactive API documentation at http://localhost:8000/docs.
+Open the web page at http://localhost:8000 or the interactive API documentation at http://localhost:8000/docs.
 
 ## Configuration
 
