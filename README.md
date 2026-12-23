@@ -47,7 +47,7 @@ The page is served by the application at http://localhost:8000. Its files are in
 
 ![Grafana dashboard](docs/screenshots/08-grafana-dashboard.png)
 
-More screenshots are in `docs/screenshots`. The full project report is `Wiam_Ben_Abdelkrim_Filali_20232022111_ESOF401_Final.docx`.
+More screenshots are in `docs/screenshots`.
 
 ## Run with Docker
 
